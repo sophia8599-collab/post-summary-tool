@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>貼文成效整理產生器</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 20px; background: #fafafa; }
+    h1 { font-size: 24px; margin-bottom: 12px; }
+    p { margin: 4px 0; }
+    .box { max-width: 800px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    #output { white-space: pre-wrap; background: #f5f5f5; padding: 16px; border-radius: 10px; margin-top: 20px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    input[type="file"] { margin-top: 12px; }
+    .hint { font-size: 13px; color: #666; }
+    .footer { margin-top: 24px; font-size: 12px; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>貼文成效整理產生器（榮秀專用）</h1>
+    <p>步驟：</p>
+    <p>1️⃣ 準備好 EXCEL，欄位至少包含：貼文主題 / 製作者 或 提報者 / 觸及數 或 總觸及人數 / 播放次數 或 影片觀看數 / 互動數</p>
+    <p>2️⃣ 上傳檔案後，本工具會自動篩選「製作者 or 提報者 = 含有『榮秀』」的列</p>
+    <p>3️⃣ 自動產生以下格式的文字，複製貼到月報即可：</p>
+    <p class="hint">「貼文主題」：觸及數"*”、播放數:"*"、互動數:"*"</p>
+
+    <input type="file" id="inputFile" accept=".xlsx,.xls" />
+
+    <div id="output"></div>
+
+    <div class="footer">
+      小提醒：如果 EXCEL 欄位名稱有改（例如少了「貼文主題」），結果可能會變空白，再跟工程同事確認欄位即可。
+    </div>
+  </div>
+
+<script>
+  document.getElementById('inputFile').addEventListener('change', handleFile, false);
+
+  function handleFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+      try {
+        const data = new Uint8Array(event.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const json = XLSX.utils.sheet_to_json(sheet);
+
+        let results = [];
+
+        json.forEach(row => {
+          const maker = (row['製作者'] || row['提報者'] || '').toString();
+          if (maker.includes('榮秀')) {
+            const title = (row['貼文主題'] || row['貼文訊息'] || '').toString();
+            const reach = row['觸及數'] || row['總觸及人數'] || '-';
+            const play = row['播放次數'] || row['影片觀看數'] || '-';
+            const interact = row['互動數'] || '-';
+
+            results.push(`${title}：觸及數"${reach}"、播放數:"${play}"、互動數:"${interact}"`);
+          }
+        });
+
+        if (results.length === 0) {
+          document.getElementById('output').innerText = '找不到「製作者 / 提報者」包含「榮秀」的資料，請確認 EXCEL 欄位名稱與內容是否正確。';
+        } else {
+          document.getElementById('output').innerText = results.join("\n\n");
+        }
+      } catch (err) {
+        document.getElementById('output').innerText = '讀取檔案時發生錯誤，請確認是否為 .xlsx 或 .xls 檔案。';
+        console.error(err);
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
+  }
+</script>
+</body>
+</html>
